@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ডিজিটাল হিসাবের টালি বুক</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Hind Siliguri', 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .receipt-pattern {
+            background-color: #ffffff;
+            background-image: radial-gradient(#e2e8f0 0.75px, transparent 0.75px);
+            background-size: 16px 16px;
+        }
+        /* খাতার রুল টানা পাতার স্টাইল (Ruled Khata Sheet) */
+        .khata-ledger-sheet {
+            background-color: #fffef9;
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 27px,
+                #cbd5e1 27px,
+                #cbd5e1 28px
+            );
+            position: relative;
+        }
+        .khata-margin-line {
+            border-left: 2px solid #fda4af;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 pb-12">
+
+    <!-- গোপন পিন লক স্ক্রিন (পিন: 6627, কোডের ভেতরে এনকোড করে হাইড রাখা হয়েছে) -->
+    <div id="pinLockScreen" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-md flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 shadow-inner">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+            </div>
+            <h2 class="text-xl font-bold text-slate-900">টালি বুক পিন লক</h2>
+            <p class="text-xs text-slate-500 mt-1 mb-4">আপনার গোপন ৪-ডিজিট পিন কোড দিন</p>
+
+            <input type="password" id="pinInput" inputmode="numeric" maxlength="4" placeholder="••••"
+                onkeydown="if(event.key==='Enter') verifyPinUnlock()"
+                class="w-full text-center tracking-[0.65em] text-2xl font-extrabold rounded-2xl border-2 border-slate-300 px-4 py-3 text-slate-900 focus:outline-none focus:border-emerald-600 mb-2">
+            <p id="pinErrorMsg" class="text-xs font-semibold text-rose-600 h-4 mb-3"></p>
+
+            <button type="button" onclick="verifyPinUnlock()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold shadow-md transition">
+                অ্যাপ আনলক করুন
+            </button>
+        </div>
+    </div>
+
+    <!-- নোটিফিকেশন টোস্ট বার -->
+    <div id="toastBanner" class="fixed top-4 right-4 z-50 hidden max-w-sm w-full bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center justify-between gap-3 transition-all">
+        <span id="toastMessage" class="text-sm font-medium"></span>
+        <button onclick="hideToast()" class="text-slate-400 hover:text-white text-sm font-bold px-1">✕</button>
+    </div>
+
+    <!-- মূল অ্যাপ কন্টেইনার -->
+    <div id="mainAppContainer" class="max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+        <!-- হেডার বার -->
+        <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 mb-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-md shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 id="businessNameDisplay" class="text-xl sm:text-2xl font-bold text-slate-900">আমার ডিজিটাল টালি বুক</h1>
+                        <span id="syncStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">লোকাল মোড</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500">নগদ জমা, উত্তোলন ও বুস্ট খরচ • ১০ সিরিয়ালের খাতার PNG রসিদ</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="openDailyClosingModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                    <span>📊</span> দিনশেষের হিসাব
+                </button>
+                <button onclick="openCloudSyncModal()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                    <span>☁️</span> ক্লাউড সিঙ্ক
+                </button>
+                <button onclick="openSettingsModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                    <span>⚙️</span> সেটিংস
+                </button>
+                <button onclick="openBackupModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                    <span>💾</span> ব্যাকআপ/CSV
+                </button>
+                <button onclick="lockAppNow()" title="অ্যাপ লক করুন" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition flex items-center gap-1">
+                    <span>🔒</span> লক
+                </button>
+                <button onclick="openAddClientModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                    <span>+</span> নতুন ক্লায়েন্ট
+                </button>
+            </div>
+        </header>
+
+        <!-- দিনশেষের ক্যাশ ক্লোজিং বার -->
+        <section class="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 mb-5 shadow-md">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-3 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🧾</span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold">দিনশেষের ক্যাশ হিসাব (<span id="closingDateLabel">আজ</span>)</h2>
+                        <p class="text-[11px] text-slate-300">আজকের মোট জমা, মোট খরচ/উত্তোলন এবং দিনশেষে হাতে নিট ক্যাশ</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="date" id="closingDatePicker" onchange="renderAll()" class="rounded-xl bg-white/10 border border-white/20 px-3 py-1.5 text-xs text-white focus:outline-none">
+                    <button onclick="setTodayClosingDate()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition">আজ</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                    <p class="text-[11px] text-emerald-200">নির্বাচিত দিনে জমা</p>
+                    <p id="todayDepositDisplay" class="text-lg sm:text-xl font-bold text-emerald-300 mt-0.5">৳০</p>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                    <p class="text-[11px] text-rose-200">নির্বাচিত দিনে খরচ ও উত্তোলন</p>
+                    <p id="todayExpenseDisplay" class="text-lg sm:text-xl font-bold text-rose-300 mt-0.5">৳০</p>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                    <p class="text-[11px] text-amber-200">দিনশেষে হাতে নিট ক্যাশ</p>
+                    <p id="todayNetCashDisplay" class="text-lg sm:text-xl font-bold text-amber-300 mt-0.5">৳০</p>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                    <p class="text-[11px] text-sky-200">সব ক্লায়েন্টের মোট অবশিষ্ট জমা</p>
+                    <p id="allClientsBalanceDisplay" class="text-lg sm:text-xl font-bold text-sky-300 mt-0.5">৳০</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- সামগ্রিক সারসংক্ষেপ কার্ডসমূহ -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">সর্বমোট নগদ জমা</p>
+                <p id="totalDepositDisplay" class="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">৳০</p>
+                <span class="inline-block mt-1.5 text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">ক্যাশ ইন (+)</span>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">সর্বমোট নগদ উত্তোলন</p>
+                <p id="totalWithdrawDisplay" class="text-xl sm:text-2xl font-bold text-rose-600 mt-1">৳০</p>
+                <span class="inline-block mt-1.5 text-[11px] text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">উত্তোলন (-)</span>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">সর্বমোট বুস্ট খরচ</p>
+                <p id="totalBoostDisplay" class="text-xl sm:text-2xl font-bold text-indigo-600 mt-1">৳০</p>
+                <span class="inline-block mt-1.5 text-[11px] text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">অ্যাড বুস্ট (-)</span>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">ক্লায়েন্টদের মোট অবশিষ্ট জমা</p>
+                <p id="netBalanceDisplay" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">৳০</p>
+                <span class="inline-block mt-1.5 text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">বর্তমান ব্যালেন্স</span>
+            </div>
+        </section>
+
+        <!-- মূল লেআউট: বামে নতুন এন্ট্রি ফর্ম, ডানে ক্লায়েন্ট লিস্ট ও রিসেন্ট লেনদেন -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- বাম কলাম: দ্রুত লেনদেন এন্ট্রি ফর্ম -->
+            <div class="lg:col-span-5">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm sticky top-4">
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">নতুন হিসাব এন্ট্রি করুন</h2>
+                    <p class="text-xs text-slate-500 mb-4">তারিখ ও মাধ্যম ঠিক রেখে হিসাব তুলুন; রসিদ ও PNG-তে সিরিয়ালসহ 'মোট পাবে' দেখাবে</p>
+
+                    <form id="transactionForm" onsubmit="handleTransactionSubmit(event)" class="space-y-4">
+                        <div>
+                            <label for="txClientSelect" class="block text-sm font-semibold text-slate-700 mb-1.5">ক্লায়েন্ট নির্বাচন করুন *</label>
+                            <select id="txClientSelect" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                                <option value="">-- ক্লায়েন্ট সিলেক্ট করুন --</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">লেনদেনের ধরন *</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button" id="typeBtn-deposit" onclick="selectTxType('deposit')" class="tx-type-btn py-2.5 px-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-bold text-xs sm:text-sm transition">
+                                    + নগদ জমা
+                                </button>
+                                <button type="button" id="typeBtn-withdraw" onclick="selectTxType('withdraw')" class="tx-type-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition">
+                                    - উত্তোলন
+                                </button>
+                                <button type="button" id="typeBtn-boost" onclick="selectTxType('boost')" class="tx-type-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition">
+                                    🚀 বুস্ট খরচ
+                                </button>
+                            </div>
+                            <input type="hidden" id="txType" value="deposit">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="txAmount" class="block text-sm font-semibold text-slate-700 mb-1.5">টাকার পরিমাণ (৳) *</label>
+                                <input type="number" id="txAmount" min="1" step="any" required oninput="updateLiveBalancePreview()" placeholder="যেমন: ৫০০০ বা ৭৫০" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <div class="flex flex-wrap gap-1.5 mt-2">
+                                    <button type="button" onclick="addQuickAmount(1000)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 text-[11px] font-bold transition">+১,০০০</button>
+                                    <button type="button" onclick="addQuickAmount(2000)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 text-[11px] font-bold transition">+২,০০০</button>
+                                    <button type="button" onclick="addQuickAmount(5000)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 text-[11px] font-bold transition">+৫,০০০</button>
+                                    <button type="button" onclick="addQuickAmount(10000)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 text-[11px] font-bold transition">+১০,০০০</button>
+                                    <button type="button" onclick="clearQuickAmount()" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition">ক্লিয়ার</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="txDate" class="block text-sm font-semibold text-slate-700 mb-1.5">তারিখ *</label>
+                                <input type="date" id="txDate" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <!-- সিলেক্টেড ক্লায়েন্টের অটো-মাইনাস / যোগ লাইভ ব্যালেন্স প্রিভিউ -->
+                        <div id="liveBalancePreviewBox" class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 flex items-center justify-between">
+                            <span>ক্লায়েন্ট সিলেক্ট করলে অটো হিসাব দেখাবে</span>
+                            <span id="liveBalancePreviewValue" class="font-extrabold text-slate-800"></span>
+                        </div>
+
+                        <div>
+                            <label for="txMethod" class="block text-sm font-semibold text-slate-700 mb-1.5">মাধ্যম (নিজের মতো লিখুন)</label>
+                            <input type="text" id="txMethod" list="paymentMethodSuggestions" value="নগদ ক্যাশ" placeholder="যেমন: নগদ ক্যাশ, বিকাশ, ব্যাংক..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <datalist id="paymentMethodSuggestions">
+                            <option value="নগদ ক্যাশ"></option>
+                            <option value="বিকাশ"></option>
+                            <option value="নগদ (Nagad)"></option>
+                            <option value="ব্যাংক"></option>
+                            <option value="অ্যাড কার্ড"></option>
+                        </datalist>
+
+                        <button type="submit" id="submitTxBtn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-md transition">
+                            হিসাবে যুক্ত করুন
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ডান কলাম: ক্লায়েন্ট তালিকা ও সর্বশেষ লেনদেন -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- ক্লায়েন্ট তালিকা -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">ক্লায়েন্ট হিসাব তালিকা</h2>
+                            <p class="text-xs text-slate-500">হোয়াটসঅ্যাপ লিংক, মেসেজ এবং খাতার PNG রসিদ ডাউনলোড করুন</p>
+                        </div>
+                        <input type="text" id="clientSearchInput" oninput="renderClientsList()" placeholder="ক্লায়েন্ট বা ফোন খুঁজুন..." class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 w-full sm:w-56">
+                    </div>
+
+                    <div id="clientsListContainer" class="space-y-3"></div>
+                </div>
+
+                <!-- সর্বশেষ লেনদেন হিস্ট্রি (ফিল্টারসহ) -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">রিসেন্ট লেনদেন হিস্ট্রি</h2>
+                            <p class="text-xs text-slate-500">নগদ জমা, উত্তোলন ও বুস্ট খরচের সাম্প্রতিক এন্ট্রিসমূহ</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button onclick="setHistoryFilter('all')" id="filter-all" class="history-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white">সব</button>
+                            <button onclick="setHistoryFilter('deposit')" id="filter-deposit" class="history-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">জমা</button>
+                            <button onclick="setHistoryFilter('withdraw')" id="filter-withdraw" class="history-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">উত্তোলন</button>
+                            <button onclick="setHistoryFilter('boost')" id="filter-boost" class="history-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">বুস্ট</button>
+                        </div>
+                    </div>
+
+                    <div id="recentTransactionsContainer" class="divide-y divide-slate-100"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- লেনদেনের টাকা ও মাধ্যম এডিট করার মডাল -->
+    <div id="editTransactionModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">লেনদেন এডিট করুন</h3>
+                <button onclick="closeEditTransactionModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <form id="editTransactionForm" onsubmit="handleEditTransactionSubmit(event)" class="space-y-4">
+                <input type="hidden" id="editTxId">
+                <div>
+                    <label for="editTxAmount" class="block text-sm font-semibold text-slate-700 mb-1">টাকার পরিমাণ (৳) *</label>
+                    <input type="number" id="editTxAmount" min="1" step="any" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="editTxDate" class="block text-sm font-semibold text-slate-700 mb-1">তারিখ *</label>
+                        <input type="date" id="editTxDate" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label for="editTxMethod" class="block text-sm font-semibold text-slate-700 mb-1">মাধ্যম (নিজের মতো লিখুন)</label>
+                        <input type="text" id="editTxMethod" list="paymentMethodSuggestions" placeholder="যেমন: নগদ ক্যাশ, বিকাশ, ব্যাংক..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="deleteEditedTransaction()" class="mr-auto px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">🗑️ ডিলিট</button>
+                    <button type="button" onclick="closeEditTransactionModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">আপডেট করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ক্লায়েন্ট লাইভ স্টেটমেন্ট ভিউ (ক্লায়েন্ট লিংকে ঢুকলে শুধু তার সর্বশেষ ১০টি সিরিয়াল দেখাবে) -->
+    <div id="sharedClientView" class="hidden min-h-screen bg-slate-100 py-6 px-3 sm:px-6">
+        <div class="max-w-lg mx-auto">
+            <div id="sharedClientCard" class="bg-white rounded-3xl shadow-lg border border-slate-200 p-5 sm:p-6 receipt-pattern"></div>
+            <div class="mt-4 text-center">
+                <button onclick="exitSharedView()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
+                    মূল টালি বুকে যান (পিন প্রয়োজন)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- মডাল ১: নতুন ক্লায়েন্ট যোগ / এডিট -->
+    <div id="clientModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="clientModalTitle" class="text-lg font-bold text-slate-900">নতুন ক্লায়েন্ট যোগ করুন</h3>
+                <button onclick="closeClientModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <form id="clientForm" onsubmit="handleClientSubmit(event)" class="space-y-4">
+                <input type="hidden" id="editClientId">
+                <div>
+                    <label for="clientName" class="block text-sm font-semibold text-slate-700 mb-1">ক্লায়েন্টের নাম / পেজের নাম *</label>
+                    <input type="text" id="clientName" required placeholder="যেমন: মেসার্স করিম ট্রেডার্স" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label for="clientPhone" class="block text-sm font-semibold text-slate-700 mb-1">হোয়াটসঅ্যাপ নম্বর *</label>
+                    <input type="tel" id="clientPhone" required placeholder="যেমন: 01712345678" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label for="clientInitialDeposit" class="block text-sm font-semibold text-slate-700 mb-1">শুরুর নগদ জমা (ঐচ্ছিক)</label>
+                    <input type="number" id="clientInitialDeposit" min="0" step="any" placeholder="যেমন: ১০০০০" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeClientModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- মডাল ২: খাতার স্টাইলে ডিজিটাল রসিদ ও PNG ডাউনলোড -->
+    <div id="receiptModal" class="fixed inset-0 z-40 hidden bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200 my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base sm:text-lg font-bold text-slate-900">ডিজিটাল খাতা রসিদ (PNG)</h3>
+                <button onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- ক্যাপচারযোগ্য PNG রসিদ কার্ড -->
+            <div id="printableReceiptCard" class="rounded-2xl border-2 border-slate-300 p-4 sm:p-5 receipt-pattern text-slate-800">
+                <div class="flex items-start justify-between border-b-2 border-slate-800 pb-3 mb-3">
+                    <div>
+                        <h4 id="receiptBusinessName" class="text-lg font-extrabold text-slate-900">আমার ডিজিটাল টালি বুক</h4>
+                        <p class="text-[11px] text-slate-500 font-medium">হিসাব বিবরণী ও খাতার রসিদ</p>
+                    </div>
+                    <div class="text-right">
+                        <span id="receiptBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">সর্বশেষ ১০ সিরিয়াল</span>
+                        <p id="receiptDateText" class="text-[11px] text-slate-500 mt-1"></p>
+                    </div>
+                </div>
+
+                <div id="receiptBodyContent" class="space-y-3"></div>
+
+                <div class="mt-4 pt-3 border-t border-slate-300 flex items-end justify-between text-[11px] text-slate-500">
+                    <span>স্বয়ংক্রিয় ডিজিটাল রসিদ</span>
+                    <div class="text-right">
+                        <p id="receiptSignatureText" class="font-bold text-slate-800 text-xs">স্বত্বাধিকারী</p>
+                        <p class="text-[10px] text-slate-400">অনুমোদিত হিসাব</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- অ্যাকশন বাটনসমূহ -->
+            <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                <button onclick="downloadReceiptAsPNG()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                    <span>🖼️</span> PNG ডাউনলোড
+                </button>
+                <button onclick="copyReceiptImageToClipboard()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                    <span>📋</span> ছবি কপি করুন
+                </button>
+                <button id="modalWhatsappBtn" onclick="sendReceiptModalWhatsapp()" class="flex-1 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                    <span>💬</span> WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- মডাল ৩: সেটিংস -->
+    <div id="settingsModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">ব্যবসা ও রসিদ সেটিংস</h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <form onsubmit="handleSettingsSubmit(event)" class="space-y-4">
+                <div>
+                    <label for="settingBusinessName" class="block text-sm font-semibold text-slate-700 mb-1">আপনার ব্যবসা বা প্রতিষ্ঠানের নাম</label>
+                    <input type="text" id="settingBusinessName" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label for="settingSignatureName" class="block text-sm font-semibold text-slate-700 mb-1">রসিদের নিচে স্বাক্ষর / সিলের নাম</label>
+                    <input type="text" id="settingSignatureName" required placeholder="যেমন: প্রোপ্রাইটর / আপনার নাম" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">বন্ধ করুন</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- মডাল ৪: ব্যাকআপ, রিস্টোর ও CSV এক্সপোর্ট -->
+    <div id="backupModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">ডাটা ব্যাকআপ ও CSV রিপোর্ট</h3>
+                <button onclick="closeBackupModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <div class="space-y-3">
+                <button onclick="exportCSVReport()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">
+                    📊 Excel / CSV রিপোর্ট ডাউনলোড করুন
+                </button>
+                <button onclick="downloadJsonBackup()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold transition">
+                    💾 সম্পূর্ণ JSON ব্যাকআপ ডাউনলোড করুন
+                </button>
+                <label class="block w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold text-center cursor-pointer transition">
+                    📂 JSON ব্যাকআপ ফাইল রিস্টোর করুন
+                    <input type="file" accept=".json,application/json" onchange="restoreJsonBackup(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- মডাল ৫: ক্লাউড সিঙ্ক স্ট্যাটাস -->
+    <div id="cloudSyncModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900">অটো ক্লাউড সিঙ্ক</h3>
+                <button onclick="closeCloudSyncModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+                নতুন ব্রাউজার বা ডিভাইসে ঢুকলেই কোনো কোড বা সাবমিট ছাড়া অটোমেটিক আগের সব হিসাব লোড হয়ে যায়। নিচ থেকে চাইলে যেকোনো সময় ম্যানুয়াল সিঙ্কও করতে পারেন।
+            </p>
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <button onclick="pullStateFromCloud(null, true)" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">
+                    ⬇️ ক্লাউড থেকে আনুন
+                </button>
+                <button onclick="pushStateToCloud(true)" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                    ⬆️ এখনই ক্লাউডে পাঠান
+                </button>
+            </div>
+            <p id="cloudLastSyncText" class="text-[11px] text-slate-400 text-center">অটো-সিঙ্ক সক্রিয় আছে</p>
+        </div>
+    </div>
+
+    <!-- মডাল ৬: দিনশেষের পূর্ণ ক্লোজিং রিপোর্ট -->
+    <div id="dailyClosingModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900">দিনশেষের পূর্ণ ক্লোজিং সামারি</h3>
+                <button onclick="closeDailyClosingModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <div id="dailyClosingBody" class="space-y-2 text-sm"></div>
+            <div class="mt-4 flex justify-end">
+                <button onclick="closeDailyClosingModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">ঠিক আছে</button>
+            </div>
+        </div>
+    </div>
+<script>
+        // গোপন পিন (6627) Base64 এনকোডেড অবস্থায় রাখা হয়েছে
+        const _ENC_PIN = 'NjYyNw==';
+        const STORAGE_KEY = 'bhaijan_tally_book_v1';
+        const DEFAULT_MASTER_SYNC_CODE = 'TALLY-BD6627';
+        const CLOUD_API_BASE = 'https://kvdb.io/api/v1/buckets/BhaijanTallySync2026';
+
+        let appState = {
+            businessName: 'আমার ডিজিটাল টালি বুক',
+            signatureName: 'স্বত্বাধিকারী',
+            syncCode: DEFAULT_MASTER_SYNC_CODE,
+            updatedAt: 0,
+            clients: [],
+            transactions: []
+        };
+
+        let isUnlockedSession = false;
+        let currentHistoryFilter = 'all';
+        let activeReceiptContext = null;
+        let cloudSyncTimer = null;
+
+        function decodeSecretPin() {
+            return atob(_ENC_PIN);
+        }
+
+        function getTodayISO() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // ইউজার যেদিন যে ডেটে ঢুকবেন, তারিখ ইনপুটগুলো অটোমেটিক সেই তারিখে সিলেক্ট করবে
+        let lastKnownSystemDate = getTodayISO();
+
+        function applyCurrentDateToInputs(forceOverwrite = false) {
+            const todayISO = getTodayISO();
+            const txDateEl = document.getElementById('txDate');
+            const closingDateEl = document.getElementById('closingDatePicker');
+
+            if (txDateEl && (forceOverwrite || !txDateEl.value || txDateEl.value === lastKnownSystemDate)) {
+                txDateEl.value = todayISO;
+            }
+            if (closingDateEl && (forceOverwrite || !closingDateEl.value || closingDateEl.value === lastKnownSystemDate)) {
+                closingDateEl.value = todayISO;
+            }
+
+            if (todayISO !== lastKnownSystemDate) {
+                lastKnownSystemDate = todayISO;
+                renderAll();
+            }
+        }
+
+        function toBnDigits(str) {
+            const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(str).replace(/\d/g, d => bn[Number(d)]);
+        }
+
+        function formatTaka(num) {
+            const val = Number(num) || 0;
+            const absFormatted = Math.abs(Math.round(val)).toLocaleString('en-US');
+            const prefix = val < 0 ? '-' : '';
+            return `${prefix}৳${toBnDigits(absFormatted)}`;
+        }
+
+        function showToast(msg) {
+            const banner = document.getElementById('toastBanner');
+            const textEl = document.getElementById('toastMessage');
+            textEl.textContent = msg;
+            banner.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3200);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBanner').classList.add('hidden');
+        }
+
+        function saveState() {
+            try {
+                appState.syncCode = DEFAULT_MASTER_SYNC_CODE;
+                appState.updatedAt = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                scheduleCloudPush();
+            } catch (err) {
+                showToast('ডাটা সেভ করতে সমস্যা হয়েছে।');
+            }
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = {
+                        businessName: parsed.businessName || 'আমার ডিজিটাল টালি বুক',
+                        signatureName: parsed.signatureName || 'স্বত্বাধিকারী',
+                        syncCode: DEFAULT_MASTER_SYNC_CODE,
+                        updatedAt: Number(parsed.updatedAt) || 0,
+                        clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+                        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+                    };
+                } else {
+                    appState.syncCode = DEFAULT_MASTER_SYNC_CODE;
+                }
+            } catch (err) {
+                console.error('State load error:', err);
+            }
+        }
+
+        function getCloudBucketUrl(code) {
+            const cleanCode = encodeURIComponent((code || DEFAULT_MASTER_SYNC_CODE).trim().toUpperCase());
+            return `${CLOUD_API_BASE}/${cleanCode}`;
+        }
+
+        function scheduleCloudPush() {
+            clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = setTimeout(() => {
+                pushStateToCloud(false);
+            }, 600);
+        }
+
+        async function pushStateToCloud(notifyUser = false) {
+            try {
+                const badge = document.getElementById('syncStatusBadge');
+                if (badge) badge.textContent = 'সিঙ্ক হচ্ছে...';
+
+                const res = await fetch(getCloudBucketUrl(DEFAULT_MASTER_SYNC_CODE), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(appState)
+                });
+
+                if (!res.ok) throw new Error('Cloud push failed');
+
+                const infoEl = document.getElementById('cloudLastSyncText');
+                if (infoEl) infoEl.textContent = `সর্বশেষ ক্লাউড আপডেট: ${new Date().toLocaleTimeString('bn-BD')}`;
+                renderAll();
+                if (notifyUser) showToast('সব হিসাব ক্লাউডে সেভ হয়েছে');
+            } catch (err) {
+                renderAll();
+                if (notifyUser) showToast('ক্লাউডে পাঠাতে সমস্যা হয়েছে, ইন্টারনেট চেক করুন।');
+            }
+        }
+
+        async function pullStateFromCloud(customCode = null, notifyUser = false) {
+            const targetCode = (customCode || DEFAULT_MASTER_SYNC_CODE).trim().toUpperCase();
+            try {
+                const res = await fetch(getCloudBucketUrl(targetCode), { method: 'GET' });
+                if (!res.ok) {
+                    if (notifyUser) showToast('ক্লাউডে এখনো কোনো ডাটা পাওয়া যায়নি।');
+                    return false;
+                }
+
+                const remoteData = await res.json();
+                if (remoteData && Array.isArray(remoteData.clients) && Array.isArray(remoteData.transactions)) {
+                    const remoteTime = Number(remoteData.updatedAt) || 0;
+                    const localTime = Number(appState.updatedAt) || 0;
+
+                    if (customCode || remoteTime >= localTime || appState.clients.length === 0) {
+                        appState = {
+                            businessName: remoteData.businessName || appState.businessName,
+                            signatureName: remoteData.signatureName || appState.signatureName,
+                            syncCode: DEFAULT_MASTER_SYNC_CODE,
+                            updatedAt: remoteTime || Date.now(),
+                            clients: remoteData.clients,
+                            transactions: remoteData.transactions
+                        };
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                        renderAll();
+                        if (notifyUser) showToast('নতুন ব্রাউজারে পুরোনো সব হিসাব চলে এসেছে!');
+                        return true;
+                    }
+                }
+            } catch (err) {
+                if (notifyUser) showToast('ক্লাউড থেকে ডাটা আনতে সমস্যা হয়েছে।');
+            }
+            return false;
+        }
+
+        function showPinLock() {
+            const lockScreen = document.getElementById('pinLockScreen');
+            if (!lockScreen) return;
+            lockScreen.classList.remove('hidden');
+
+            const errorMsg = document.getElementById('pinErrorMsg');
+            if (errorMsg) errorMsg.textContent = '';
+
+            const pinInput = document.getElementById('pinInput');
+            if (pinInput) {
+                pinInput.value = '';
+                setTimeout(() => pinInput.focus(), 100);
+            }
+        }
+
+        function verifyPinUnlock() {
+            const entered = document.getElementById('pinInput').value.trim();
+            if (entered === decodeSecretPin()) {
+                isUnlockedSession = true;
+                document.getElementById('pinLockScreen').classList.add('hidden');
+                document.getElementById('pinErrorMsg').textContent = '';
+                showToast('টালি বুক আনলক হয়েছে');
+            } else {
+                document.getElementById('pinErrorMsg').textContent = 'ভুল পিন কোড! আবার চেষ্টা করুন।';
+            }
+        }
+
+        function lockAppNow() {
+            isUnlockedSession = false;
+            showPinLock();
+        }
+
+        async function checkSharedClientQuery() {
+            const params = new URLSearchParams(window.location.search);
+            const sharedClientId = params.get('client');
+            const sharedSyncCode = params.get('sync') || DEFAULT_MASTER_SYNC_CODE;
+            if (!sharedClientId) return false;
+
+            await pullStateFromCloud(sharedSyncCode, false);
+
+            const client = appState.clients.find(c => String(c.id) === String(sharedClientId));
+            document.getElementById('mainAppContainer').classList.add('hidden');
+            document.getElementById('pinLockScreen').classList.add('hidden');
+            document.getElementById('sharedClientView').classList.remove('hidden');
+
+            if (!client) {
+                document.getElementById('sharedClientCard').innerHTML = `
+                    <div class="text-center py-8">
+                        <p class="text-base font-bold text-slate-800">ক্লায়েন্ট স্টেটমেন্ট পাওয়া যায়নি</p>
+                        <p class="text-xs text-slate-500 mt-1">সংশ্লিষ্ট ক্লায়েন্টের হিসাব পাওয়া যায়নি।</p>
+                    </div>
+                `;
+                return true;
+            }
+
+            const stats = getClientStats(client.id);
+            const latest10 = getLatestNClientTransactions(10, client.id);
+
+            document.getElementById('sharedClientCard').innerHTML = `
+                <div class="border-b-2 border-slate-800 pb-3 mb-4 flex items-start justify-between">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">${escapeHtml(appState.businessName)}</h2>
+                        <p class="text-xs text-slate-500">ক্লায়েন্ট: <strong class="text-slate-800">${escapeHtml(client.name)}</strong></p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">সর্বশেষ ১০ সিরিয়াল</span>
+                </div>
+
+                <div class="bg-slate-900 text-white rounded-2xl p-4 mb-4 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-slate-300">বর্তমান অবশিষ্ট জমা (মোট পাবে)</p>
+                        <p class="text-2xl font-extrabold text-emerald-300 mt-0.5">${formatTaka(stats.balance)}</p>
+                    </div>
+                    <span class="text-2xl">💼</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-3">
+                    <div>
+                        <span class="text-slate-500 block">মোট জমা</span>
+                        <strong class="text-emerald-700">${formatTaka(stats.deposit)}</strong>
+                    </div>
+                    <div class="border-x border-slate-200">
+                        <span class="text-slate-500 block">উত্তোলন</span>
+                        <strong class="text-rose-600">${formatTaka(stats.withdraw)}</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">বুস্ট খরচ</span>
+                        <strong class="text-indigo-600">${formatTaka(stats.boost)}</strong>
+                    </div>
+                </div>
+
+                ${renderLast10DaysTableHTML(latest10, client.id)}
+            `;
+            return true;
+        }
+
+        function exitSharedView() {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('client');
+            window.history.replaceState({}, '', url.toString());
+            document.getElementById('sharedClientView').classList.add('hidden');
+            document.getElementById('mainAppContainer').classList.remove('hidden');
+            renderAll();
+            showPinLock();
+        }
+
+        function escapeHtml(text) {
+            return String(text || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function getClientStats(clientId) {
+            let deposit = 0;
+            let withdraw = 0;
+            let boost = 0;
+
+            appState.transactions
+                .filter(t => t.clientId === clientId)
+                .forEach(t => {
+                    const amt = Number(t.amount) || 0;
+                    if (t.type === 'deposit') deposit += amt;
+                    else if (t.type === 'withdraw') withdraw += amt;
+                    else if (t.type === 'boost') boost += amt;
+                });
+
+            return {
+                deposit,
+                withdraw,
+                boost,
+                balance: deposit - withdraw - boost
+            };
+        }
+
+        function getLatestNClientTransactions(limit = 10, clientId) {
+            const clientTxs = appState.transactions
+                .filter(t => t.clientId === clientId)
+                .sort((a, b) => {
+                    const dateDiff = new Date(a.date) - new Date(b.date);
+                    if (dateDiff !== 0) return dateDiff;
+                    return (Number(a.serialNo) || 0) - (Number(b.serialNo) || 0);
+                })
+                .map((tx, idx) => ({
+                    ...tx,
+                    serialNo: tx.serialNo || (idx + 1)
+                }));
+
+            const totalCount = clientTxs.length;
+            const startIndex = Math.max(0, totalCount - limit);
+            return clientTxs.slice(startIndex);
+        }
+
+        function getOpeningBalanceBeforeLatest10(clientId, limit = 10) {
+            const sortedAll = appState.transactions
+                .filter(t => t.clientId === clientId)
+                .sort((a, b) => {
+                    const dateDiff = new Date(a.date) - new Date(b.date);
+                    if (dateDiff !== 0) return dateDiff;
+                    return (Number(a.serialNo) || 0) - (Number(b.serialNo) || 0);
+                });
+
+            const startIndex = Math.max(0, sortedAll.length - limit);
+            const earlierTxs = sortedAll.slice(0, startIndex);
+
+            let opening = 0;
+            earlierTxs.forEach(t => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'deposit') opening += amt;
+                else opening -= amt;
+            });
+            return opening;
+        }
+
+        function renderLast10DaysTableHTML(txList, clientId = null) {
+            if (!txList || txList.length === 0) {
+                return `<div class="text-center py-4 px-3 rounded-xl bg-amber-50/50 border border-amber-200/70 text-xs text-slate-500">এখনো কোনো লেনদেন রেকর্ড নেই।</div>`;
+            }
+
+            let runningTotal = clientId ? getOpeningBalanceBeforeLatest10(clientId, 10) : 0;
+
+            const rows = txList.map((tx, index) => {
+                const typeCode = tx.type;
+                const amountVal = Number(tx.amount) || 0;
+                const dateVal = tx.date || '';
+                const methodVal = tx.method || '';
+                const serialNum = tx.serialNo || (index + 1);
+
+                const isDeposit = typeCode === 'deposit';
+                const isWithdraw = typeCode === 'withdraw';
+
+                if (isDeposit) runningTotal += amountVal;
+                else runningTotal -= amountVal;
+
+                const typeLabel = isDeposit ? 'জমা' : (isWithdraw ? 'নগদ উত্তোলন' : 'বুস্ট');
+                const typeTextColor = isDeposit ? 'text-emerald-800' : (isWithdraw ? 'text-rose-700' : 'text-indigo-800');
+                const amtColor = isDeposit ? 'text-emerald-800' : (isWithdraw ? 'text-rose-700' : 'text-indigo-800');
+                const sign = isDeposit ? '+' : '-';
+
+                const shortDateBn = dateVal ? toBnDigits(dateVal.split('-').reverse().join('/')) : '';
+                const detailsText = methodVal ? `(${methodVal})` : '';
+
+                return `
+                    <tbody class="border-b-2 border-slate-400/80">
+                        <tr>
+                            <td class="py-1.5 pl-2 pr-1 text-[11px] font-bold text-slate-500 whitespace-nowrap align-top">
+                                <span class="block text-slate-400">#${toBnDigits(serialNum)}</span>
+                                <span class="text-[10px] text-slate-700">${shortDateBn}</span>
+                            </td>
+                            <td class="py-1.5 px-1.5 text-xs text-slate-800 align-top">
+                                <span class="font-bold ${typeTextColor}">${typeLabel}</span>
+                                ${detailsText ? `<span class="text-slate-700 font-medium"> — ${escapeHtml(detailsText)}</span>` : ''}
+                            </td>
+                            <td class="py-1.5 pl-1.5 pr-2 text-right text-xs font-extrabold ${amtColor} whitespace-nowrap align-top">
+                                = ${sign}${formatTaka(amountVal)}/-
+                            </td>
+                        </tr>
+                        <tr class="bg-amber-50/60">
+                            <td colspan="3" class="py-1 px-2 text-right text-[11px] font-bold text-slate-800 border-t border-dashed border-slate-300">
+                                মোট পাবে = <span class="${runningTotal >= 0 ? 'text-emerald-800' : 'text-rose-700'}">${formatTaka(runningTotal)}/-</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                `;
+            }).join('');
+
+            return `
+                <div class="mt-2">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold text-slate-800">📓 খাতার সিরিয়াল ও সর্বশেষ ১০টি লেনদেন</span>
+                        <span class="text-[10px] font-semibold text-slate-500">মোট ${toBnDigits(txList.length)}টি সিরিয়াল</span>
+                    </div>
+                    <div class="rounded-xl border-2 border-slate-300 overflow-hidden khata-ledger-sheet khata-margin-line">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-200/80 text-[10px] text-slate-700 font-bold border-b border-slate-300">
+                                <tr>
+                                    <th class="py-1.5 pl-2 pr-1">নং / তারিখ</th>
+                                    <th class="py-1.5 px-1.5">বিবরণ ও খাত</th>
+                                    <th class="py-1.5 pl-1.5 pr-2 text-right">টাকার পরিমাণ</th>
+                                </tr>
+                            </thead>
+                            ${rows}
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectTxType(type) {
+            document.getElementById('txType').value = type;
+            const buttons = {
+                deposit: { el: document.getElementById('typeBtn-deposit'), active: 'border-emerald-600 bg-emerald-50 text-emerald-800 font-bold' },
+                withdraw: { el: document.getElementById('typeBtn-withdraw'), active: 'border-rose-600 bg-rose-50 text-rose-800 font-bold' },
+                boost: { el: document.getElementById('typeBtn-boost'), active: 'border-indigo-600 bg-indigo-50 text-indigo-800 font-bold' }
+            };
+
+            Object.entries(buttons).forEach(([key, obj]) => {
+                obj.el.className = 'tx-type-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm transition ';
+                if (key === type) {
+                    obj.el.className += obj.active;
+                } else {
+                    obj.el.className += 'border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-50';
+                }
+            });
+            updateLiveBalancePreview();
+        }
+
+        function addQuickAmount(addVal) {
+            const inputEl = document.getElementById('txAmount');
+            if (!inputEl) return;
+            const currentVal = Number(inputEl.value) || 0;
+            inputEl.value = currentVal + Number(addVal || 0);
+            updateLiveBalancePreview();
+        }
+
+        function clearQuickAmount() {
+            const inputEl = document.getElementById('txAmount');
+            if (!inputEl) return;
+            inputEl.value = '';
+            updateLiveBalancePreview();
+        }
+
+        function updateLiveBalancePreview() {
+            const clientId = document.getElementById('txClientSelect')?.value;
+            const type = document.getElementById('txType')?.value || 'deposit';
+            const amount = Number(document.getElementById('txAmount')?.value) || 0;
+            const box = document.getElementById('liveBalancePreviewBox');
+            const valEl = document.getElementById('liveBalancePreviewValue');
+            if (!box || !valEl) return;
+
+            if (!clientId) {
+                box.className = 'rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 flex items-center justify-between';
+                box.firstElementChild.textContent = 'ক্লায়েন্ট সিলেক্ট করলে অটো হিসাব দেখাবে';
+                valEl.textContent = '';
+                return;
+            }
+
+            const currentBal = getClientStats(clientId).balance;
+            const delta = type === 'deposit' ? amount : -amount;
+            const nextBal = currentBal + delta;
+
+            if (type === 'deposit') {
+                box.className = 'rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center justify-between';
+                box.firstElementChild.textContent = `জমা আছে ${formatTaka(currentBal)} (+ ${formatTaka(amount)})`;
+            } else {
+                const actionWord = type === 'withdraw' ? 'নগদ উত্তোলন' : 'বুস্ট খরচ';
+                box.className = 'rounded-xl bg-rose-50/80 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-900 flex items-center justify-between';
+                box.firstElementChild.textContent = `জমা ছিল ${formatTaka(currentBal)} (${actionWord} -${formatTaka(amount)})`;
+            }
+
+            valEl.className = `font-extrabold text-sm ${nextBal >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
+            valEl.textContent = `= ${formatTaka(nextBal)}`;
+        }
+
+        function handleTransactionSubmit(event) {
+            event.preventDefault();
+            const clientId = document.getElementById('txClientSelect').value;
+            const type = document.getElementById('txType').value;
+            const amount = Number(document.getElementById('txAmount').value);
+            const date = document.getElementById('txDate').value;
+            const method = document.getElementById('txMethod').value;
+
+            if (!clientId || !amount || amount <= 0 || !date) {
+                showToast('সব প্রয়োজনীয় তথ্য সঠিকভাবে দিন।');
+                return;
+            }
+
+            const clientTxs = appState.transactions.filter(t => t.clientId === clientId);
+            const maxSerial = clientTxs.reduce((max, t) => Math.max(max, Number(t.serialNo) || 0), 0);
+            const nextSerial = maxSerial + 1;
+
+            const newTx = {
+                id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                serialNo: nextSerial,
+                clientId,
+                type,
+                amount,
+                date,
+                method,
+                createdAt: Date.now()
+            };
+
+            appState.transactions.push(newTx);
+            saveState();
+
+            document.getElementById('txAmount').value = '';
+            applyCurrentDateToInputs(false);
+            renderAll();
+            showToast(`#${toBnDigits(nextSerial)} সিরিয়ালে লেনদেন যুক্ত হয়েছে`);
+        }
+
+        function openEditTransactionModal(txId) {
+            const tx = appState.transactions.find(item => item.id === txId);
+            if (!tx) return;
+
+            document.getElementById('editTxId').value = tx.id;
+            document.getElementById('editTxAmount').value = Number(tx.amount) || 0;
+            document.getElementById('editTxDate').value = tx.date || getTodayISO();
+            document.getElementById('editTxMethod').value = tx.method || 'নগদ ক্যাশ';
+            document.getElementById('editTransactionModal').classList.remove('hidden');
+        }
+
+        function closeEditTransactionModal() {
+            document.getElementById('editTransactionModal').classList.add('hidden');
+        }
+
+        function handleEditTransactionSubmit(event) {
+            event.preventDefault();
+            const txId = document.getElementById('editTxId').value;
+            const amount = Number(document.getElementById('editTxAmount').value);
+            const date = document.getElementById('editTxDate').value;
+            const method = document.getElementById('editTxMethod').value;
+
+            if (!txId || !amount || amount <= 0 || !date) {
+                showToast('সঠিক টাকার পরিমাণ ও তারিখ দিন।');
+                return;
+            }
+
+            const idx = appState.transactions.findIndex(item => item.id === txId);
+            if (idx === -1) return;
+
+            appState.transactions[idx] = {
+                ...appState.transactions[idx],
+                amount,
+                date,
+                method
+            };
+
+            saveState();
+            closeEditTransactionModal();
+            renderAll();
+            showToast('লেনদেনের টাকা ও মাধ্যম আপডেট হয়েছে');
+        }
+
+        function deleteEditedTransaction() {
+            const txId = document.getElementById('editTxId')?.value;
+            if (!txId) return;
+            appState.transactions = appState.transactions.filter(item => item.id !== txId);
+            saveState();
+            closeEditTransactionModal();
+            renderAll();
+            showToast('লেনদেনটি হিসাব থেকে মুছে ফেলা হয়েছে');
+        }
+
+        function openAddClientModal(clientId = null) {
+            const modal = document.getElementById('clientModal');
+            const form = document.getElementById('clientForm');
+            form.reset();
+            document.getElementById('editClientId').value = '';
+            modal.classList.remove('hidden');
+
+            if (clientId) {
+                const client = appState.clients.find(c => c.id === clientId);
+                if (!client) return;
+                document.getElementById('clientModalTitle').textContent = 'ক্লায়েন্ট তথ্য এডিট করুন';
+                document.getElementById('editClientId').value = client.id;
+                document.getElementById('clientName').value = client.name;
+                document.getElementById('clientPhone').value = client.phone;
+                document.getElementById('clientInitialDeposit').classList.add('hidden');
+                document.querySelector('label[for="clientInitialDeposit"]').classList.add('hidden');
+            } else {
+                document.getElementById('clientModalTitle').textContent = 'নতুন ক্লায়েন্ট যোগ করুন';
+                document.getElementById('clientInitialDeposit').classList.remove('hidden');
+                document.querySelector('label[for="clientInitialDeposit"]').classList.remove('hidden');
+            }
+        }
+
+        function closeClientModal() {
+            document.getElementById('clientModal').classList.add('hidden');
+        }
+
+        function handleClientSubmit(event) {
+            event.preventDefault();
+            const editId = document.getElementById('editClientId').value;
+            const name = document.getElementById('clientName').value.trim();
+            const phone = document.getElementById('clientPhone').value.trim();
+            const initialDeposit = Number(document.getElementById('clientInitialDeposit').value) || 0;
+
+            if (!name || !phone) return;
+
+            if (editId) {
+                const idx = appState.clients.findIndex(c => c.id === editId);
+                if (idx !== -1) {
+                    appState.clients[idx].name = name;
+                    appState.clients[idx].phone = phone;
+                }
+                showToast('ক্লায়েন্ট তথ্য আপডেট হয়েছে');
+            } else {
+                const newClientId = 'cl_' + Date.now();
+                appState.clients.push({
+                    id: newClientId,
+                    name,
+                    phone
+                });
+
+                if (initialDeposit > 0) {
+                    appState.transactions.push({
+                        id: 'tx_' + Date.now() + '_init',
+                        serialNo: 1,
+                        clientId: newClientId,
+                        type: 'deposit',
+                        amount: initialDeposit,
+                        date: getTodayISO(),
+                        method: 'নগদ ক্যাশ',
+                        createdAt: Date.now()
+                    });
+                }
+                showToast('নতুন ক্লায়েন্ট যুক্ত হয়েছে');
+            }
+
+            saveState();
+            closeClientModal();
+            renderAll();
+        }
+
+        function openClientReceiptModal(clientId) {
+            const client = appState.clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            const stats = getClientStats(clientId);
+            const latest10 = getLatestNClientTransactions(10, clientId);
+            const liveLink = buildClientLiveLink(clientId);
+
+            activeReceiptContext = {
+                clientId,
+                clientName: client.name,
+                phone: client.phone,
+                balance: stats.balance,
+                liveLink
+            };
+
+            document.getElementById('receiptBusinessName').textContent = appState.businessName;
+            document.getElementById('receiptSignatureText').textContent = appState.signatureName;
+            document.getElementById('receiptBadge').textContent = 'সর্বশেষ ১০ সিরিয়াল';
+            document.getElementById('receiptDateText').textContent = toBnDigits(getTodayISO().split('-').reverse().join('/'));
+
+            document.getElementById('receiptBodyContent').innerHTML = `
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-slate-500">ক্লায়েন্ট</p>
+                        <p class="text-base font-extrabold text-slate-900">${escapeHtml(client.name)}</p>
+                        <p class="text-xs text-slate-500">${escapeHtml(client.phone)}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[11px] text-slate-500">বর্তমান জমা (মোট পাবে)</p>
+                        <p class="text-xl font-extrabold ${stats.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatTaka(stats.balance)}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-slate-500 block">মোট জমা (+)</span>
+                        <strong class="text-emerald-700 text-sm">${formatTaka(stats.deposit)}</strong>
+                    </div>
+                    <div class="border-x border-slate-200">
+                        <span class="text-slate-500 block">উত্তোলন (-)</span>
+                        <strong class="text-rose-600 text-sm">${formatTaka(stats.withdraw)}</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">বুস্ট খরচ (-)</span>
+                        <strong class="text-indigo-600 text-sm">${formatTaka(stats.boost)}</strong>
+                    </div>
+                </div>
+
+                ${renderLast10DaysTableHTML(latest10, clientId)}
+            `;
+
+            document.getElementById('receiptModal').classList.remove('hidden');
+        }
+
+        function closeReceiptModal() {
+            document.getElementById('receiptModal').classList.add('hidden');
+        }
+
+        function buildClientLiveLink(clientId) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('client', clientId);
+            url.searchParams.set('sync', DEFAULT_MASTER_SYNC_CODE);
+            return url.toString();
+        }
+
+        function formatPhoneForWhatsapp(rawPhone) {
+            let digits = String(rawPhone || '').replace(/\D/g, '');
+            if (digits.startsWith('01') && digits.length === 11) {
+                digits = '88' + digits;
+            }
+            return digits;
+        }
+
+        function sendWhatsappMessage(clientId, customPrefix = '') {
+            const client = appState.clients.find(c => c.id === clientId);
+            if (!client) return;
+            const stats = getClientStats(clientId);
+            const liveLink = buildClientLiveLink(clientId);
+            const phone = formatPhoneForWhatsapp(client.phone);
+
+            const message = `${customPrefix ? customPrefix + '\n\n' : ''}আসসালামু আলাইকুম ${client.name},\n*${appState.businessName}* থেকে আপনার হিসাবের আপডেট:\n• মোট জমা: ${formatTaka(stats.deposit)}\n• বুস্ট খরচ ও উত্তোলন: ${formatTaka(stats.boost + stats.withdraw)}\n• *বর্তমান জমা (মোট পাবে): ${formatTaka(stats.balance)}*\n\nসর্বশেষ ১০ সিরিয়ালের লাইভ হিসাব দেখতে নিচের লিংকে ক্লিক করুন:\n${liveLink}`;
+
+            const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function sendReceiptModalWhatsapp() {
+            if (!activeReceiptContext) return;
+            sendWhatsappMessage(activeReceiptContext.clientId);
+        }
+
+        async function downloadReceiptAsPNG() {
+            const cardEl = document.getElementById('printableReceiptCard');
+            if (!cardEl || typeof html2canvas === 'undefined') {
+                showToast('PNG তৈরি করতে সমস্যা হচ্ছে।');
+                return;
+            }
+
+            try {
+                showToast('PNG রসিদ তৈরি হচ্ছে...');
+                const canvas = await html2canvas(cardEl, {
+                    scale: 2,
+                    backgroundColor: '#ffffff',
+                    useCORS: true
+                });
+                const link = document.createElement('a');
+                const safeName = (activeReceiptContext?.clientName || 'tally_receipt').replace(/\s+/g, '_');
+                link.download = `${safeName}_khata_receipt.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('PNG রসিদ ডাউনলোড সম্পন্ন হয়েছে');
+            } catch (err) {
+                showToast('ছবি ডাউনলোড করা যায়নি।');
+            }
+        }
+
+        async function copyReceiptImageToClipboard() {
+            const cardEl = document.getElementById('printableReceiptCard');
+            if (!cardEl || typeof html2canvas === 'undefined') {
+                showToast('ছবি কপি করতে সমস্যা হচ্ছে।');
+                return;
+            }
+
+            try {
+                if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+                    showToast('এই ব্রাউজারে সরাসরি ছবি কপি সমর্থিত নয়, PNG ডাউনলোড করুন।');
+                    return;
+                }
+                showToast('রসিদের ছবি কপি হচ্ছে...');
+                const canvas = await html2canvas(cardEl, {
+                    scale: 2,
+                    backgroundColor: '#ffffff',
+                    useCORS: true
+                });
+
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        showToast('ছবি তৈরি করা যায়নি।');
+                        return;
+                    }
+                    try {
+                        await navigator.clipboard.write([
+                            new ClipboardItem({ 'image/png': blob })
+                        ]);
+                        showToast('রসিদের ছবি কপি হয়েছে! এখন WhatsApp-এ Paste করুন।');
+                    } catch (clipErr) {
+                        showToast('ক্লিপবোর্ডে ছবি কপি করতে অনুমতি পাওয়া যায়নি।');
+                    }
+                }, 'image/png');
+            } catch (err) {
+                showToast('ছবি কপি করা যায়নি।');
+            }
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settingBusinessName').value = appState.businessName;
+            document.getElementById('settingSignatureName').value = appState.signatureName;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function handleSettingsSubmit(event) {
+            event.preventDefault();
+            appState.businessName = document.getElementById('settingBusinessName').value.trim() || 'আমার ডিজিটাল টালি বুক';
+            appState.signatureName = document.getElementById('settingSignatureName').value.trim() || 'স্বত্বাধিকারী';
+            saveState();
+            closeSettingsModal();
+            renderAll();
+            showToast('সেটিংস সেভ হয়েছে');
+        }
+
+        function openBackupModal() {
+            document.getElementById('backupModal').classList.remove('hidden');
+        }
+
+        function closeBackupModal() {
+            document.getElementById('backupModal').classList.add('hidden');
+        }
+
+        function downloadJsonBackup() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tally_book_backup_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON ব্যাকআপ ডাউনলোড হয়েছে');
+        }
+
+        function restoreJsonBackup(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.clients) && Array.isArray(data.transactions)) {
+                        appState = {
+                            businessName: data.businessName || appState.businessName,
+                            signatureName: data.signatureName || appState.signatureName,
+                            syncCode: DEFAULT_MASTER_SYNC_CODE,
+                            updatedAt: Date.now(),
+                            clients: data.clients,
+                            transactions: data.transactions
+                        };
+                        saveState();
+                        closeBackupModal();
+                        renderAll();
+                        showToast('ব্যাকআপ সফলভাবে রিস্টোর হয়েছে');
+                    } else {
+                        showToast('সঠিক ব্যাকআপ ফাইল নয়।');
+                    }
+                } catch {
+                    showToast('ফাইল পড়তে সমস্যা হয়েছে।');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportCSVReport() {
+            const headers = ['Serial', 'Date', 'Client', 'Type', 'Method', 'Amount'];
+            const clientMap = Object.fromEntries(appState.clients.map(c => [c.id, c.name]));
+            const rows = appState.transactions.map((t, idx) => [
+                t.serialNo || (idx + 1),
+                t.date,
+                `"${(clientMap[t.clientId] || '').replace(/"/g, '""')}"`,
+                t.type,
+                `"${(t.method || '').replace(/"/g, '""')}"`,
+                t.amount
+            ].join(','));
+
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tally_report_${getTodayISO()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV রিপোর্ট ডাউনলোড হয়েছে');
+        }
+
+        function openCloudSyncModal() {
+            document.getElementById('cloudSyncModal').classList.remove('hidden');
+        }
+
+        function closeCloudSyncModal() {
+            document.getElementById('cloudSyncModal').classList.add('hidden');
+        }
+
+        function setTodayClosingDate() {
+            document.getElementById('closingDatePicker').value = getTodayISO();
+            renderAll();
+        }
+
+        function openDailyClosingModal() {
+            const selectedDate = document.getElementById('closingDatePicker').value || getTodayISO();
+            const dayTxs = appState.transactions.filter(t => t.date === selectedDate);
+
+            let dayDep = 0;
+            let dayOut = 0;
+            dayTxs.forEach(t => {
+                if (t.type === 'deposit') dayDep += Number(t.amount) || 0;
+                else dayOut += Number(t.amount) || 0;
+            });
+
+            const clientRows = appState.clients.map(c => {
+                const st = getClientStats(c.id);
+                return `
+                    <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                        <span class="font-semibold text-slate-800">${escapeHtml(c.name)}</span>
+                        <span class="font-bold ${st.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatTaka(st.balance)}</span>
+                    </div>
+                `;
+            }).join('') || '<p class="text-xs text-slate-400 py-2">কোনো ক্লায়েন্ট নেই</p>';
+
+            document.getElementById('dailyClosingBody').innerHTML = `
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <div class="flex justify-between"><span>তারিখ:</span><strong>${toBnDigits(selectedDate.split('-').reverse().join('/'))}</strong></div>
+                    <div class="flex justify-between text-emerald-700"><span>মোট জমা:</span><strong>${formatTaka(dayDep)}</strong></div>
+                    <div class="flex justify-between text-rose-700"><span>মোট খরচ ও উত্তোলন:</span><strong>${formatTaka(dayOut)}</strong></div>
+                    <div class="flex justify-between text-slate-900 border-t pt-1.5"><span>দিনশেষে হাতে নিট ক্যাশ:</span><strong>${formatTaka(dayDep - dayOut)}</strong></div>
+                </div>
+                <div class="pt-2">
+                    <p class="text-xs font-bold text-slate-600 mb-1">ক্লায়েন্টদের অবশিষ্ট জমা:</p>
+                    <div class="max-h-48 overflow-y-auto">${clientRows}</div>
+                </div>
+            `;
+            document.getElementById('dailyClosingModal').classList.remove('hidden');
+        }
+
+        function closeDailyClosingModal() {
+            document.getElementById('dailyClosingModal').classList.add('hidden');
+        }
+
+        function setHistoryFilter(filter) {
+            currentHistoryFilter = filter;
+            document.querySelectorAll('.history-filter-btn').forEach(btn => {
+                btn.className = 'history-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200';
+            });
+            const activeBtn = document.getElementById(`filter-${filter}`);
+            if (activeBtn) {
+                activeBtn.className = 'history-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white';
+            }
+            renderRecentTransactions();
+        }
+
+        function renderClientsList() {
+            const container = document.getElementById('clientsListContainer');
+            const selectEl = document.getElementById('txClientSelect');
+            const queryText = (document.getElementById('clientSearchInput')?.value || '').trim().toLowerCase();
+
+            if (selectEl) {
+                const prevSelected = selectEl.value;
+                selectEl.innerHTML = '<option value="">-- ক্লায়েন্ট সিলেক্ট করুন --</option>' +
+                    appState.clients.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
+                if (prevSelected) selectEl.value = prevSelected;
+                selectEl.onchange = updateLiveBalancePreview;
+            }
+            updateLiveBalancePreview();
+
+            const filtered = appState.clients.filter(c =>
+                c.name.toLowerCase().includes(queryText) || c.phone.toLowerCase().includes(queryText)
+            );
+
+            if (!container) return;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-2xl border border-dashed border-slate-300 text-slate-500 text-sm">
+                        কোনো ক্লায়েন্ট পাওয়া যায়নি। "+ নতুন ক্লায়েন্ট" বাটনে ক্লিক করে যুক্ত করুন।
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(client => {
+                const stats = getClientStats(client.id);
+                const latest10 = getLatestNClientTransactions(10, client.id);
+                const isLowBalance = stats.balance <= 500;
+
+                return `
+                    <div class="rounded-2xl border ${isLowBalance ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200 bg-slate-50/40'} p-4 transition hover:border-slate-300">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-200/70">
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="text-base font-bold text-slate-900">${escapeHtml(client.name)}</h3>
+                                    ${isLowBalance ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">⚠️ ব্যালেন্স কম</span>' : ''}
+                                </div>
+                                <p class="text-xs text-slate-500">${escapeHtml(client.phone)} • ${toBnDigits(latest10.length)}টি সিরিয়াল দৃশ্যমান</p>
+                            </div>
+                            <div class="text-left sm:text-right">
+                                <span class="text-[11px] text-slate-500 block">অবশিষ্ট জমা (মোট পাবে)</span>
+                                <span class="text-lg font-extrabold ${stats.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatTaka(stats.balance)}</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 text-center text-xs my-3 bg-white p-2 rounded-xl border border-slate-200/70">
+                            <div>
+                                <span class="text-slate-400 block">জমা</span>
+                                <strong class="text-emerald-700">${formatTaka(stats.deposit)}</strong>
+                            </div>
+                            <div class="border-x border-slate-100">
+                                <span class="text-slate-400 block">উত্তোলন</span>
+                                <strong class="text-rose-600">${formatTaka(stats.withdraw)}</strong>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block">বুস্ট</span>
+                                <strong class="text-indigo-600">${formatTaka(stats.boost)}</strong>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openClientReceiptModal('${client.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                                🧾 খাতার PNG রসিদ
+                            </button>
+                            <button onclick="sendWhatsappMessage('${client.id}')" class="px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold transition">
+                                💬 WhatsApp লিংক
+                            </button>
+                            ${isLowBalance ? `<button onclick="sendWhatsappMessage('${client.id}', 'আপনার বুস্ট ব্যালেন্স শেষের দিকে, অ্যাড চালু রাখতে অনুগ্রহ করে রিচার্জ করুন।')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">🔔 রিচার্জ মেসেজ</button>` : ''}
+                            <button onclick="openAddClientModal('${client.id}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition">
+                                এডিট
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderRecentTransactions() {
+            const container = document.getElementById('recentTransactionsContainer');
+            if (!container) return;
+            const clientMap = Object.fromEntries(appState.clients.map(c => [c.id, c.name]));
+
+            const list = [...appState.transactions]
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+                .filter(t => currentHistoryFilter === 'all' || t.type === currentHistoryFilter)
+                .slice(0, 12);
+
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-center py-6 text-xs text-slate-400">এই ক্যাটাগরিতে কোনো লেনদেন নেই।</p>`;
+                return;
+            }
+
+            container.innerHTML = list.map((t, i) => {
+                const isDep = t.type === 'deposit';
+                const isWith = t.type === 'withdraw';
+                const badgeClass = isDep ? 'bg-emerald-100 text-emerald-800' : (isWith ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800');
+                const label = isDep ? 'নগদ জমা' : (isWith ? 'উত্তোলন' : 'বুস্ট খরচ');
+                const sign = isDep ? '+' : '-';
+
+                return `
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-bold text-slate-400">#${toBnDigits(t.serialNo || (i + 1))}</span>
+                                <span class="text-sm font-bold text-slate-800">${escapeHtml(clientMap[t.clientId] || 'ক্লায়েন্ট')}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${label}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">${toBnDigits(t.date)} • ${escapeHtml(t.method || '')}</p>
+                        </div>
+                        <div class="text-right font-extrabold text-sm ${isDep ? 'text-emerald-700' : (isWith ? 'text-rose-600' : 'text-indigo-700')}">
+                            ${sign}${formatTaka(t.amount)}
+                            <button type="button" onclick="openEditTransactionModal('${t.id}')" class="mt-1 block ml-auto px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">
+                                ✏️ এডিট
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            const setTextIfExists = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.textContent = value;
+                }
+            };
+
+            setTextIfExists('businessNameDisplay', appState.businessName);
+            setTextIfExists('syncStatusBadge', 'অটো-সিঙ্ক সক্রিয়');
+
+            let totalDep = 0;
+            let totalWith = 0;
+            let totalBoost = 0;
+
+            appState.transactions.forEach(t => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'deposit') totalDep += amt;
+                else if (t.type === 'withdraw') totalWith += amt;
+                else if (t.type === 'boost') totalBoost += amt;
+            });
+
+            const netBal = totalDep - totalWith - totalBoost;
+
+            setTextIfExists('totalDepositDisplay', formatTaka(totalDep));
+            setTextIfExists('totalWithdrawDisplay', formatTaka(totalWith));
+            setTextIfExists('totalBoostDisplay', formatTaka(totalBoost));
+            setTextIfExists('netBalanceDisplay', formatTaka(netBal));
+            setTextIfExists('allClientsBalanceDisplay', formatTaka(netBal));
+
+            const closingDateEl = document.getElementById('closingDatePicker');
+            const selectedDate = (closingDateEl && closingDateEl.value) || getTodayISO();
+            setTextIfExists(
+                'closingDateLabel',
+                selectedDate === getTodayISO()
+                    ? 'আজ'
+                    : toBnDigits(selectedDate.split('-').reverse().join('/'))
+            );
+
+            let dayDep = 0;
+            let dayOut = 0;
+            appState.transactions
+                .filter(t => t.date === selectedDate)
+                .forEach(t => {
+                    const amt = Number(t.amount) || 0;
+                    if (t.type === 'deposit') dayDep += amt;
+                    else dayOut += amt;
+                });
+
+            setTextIfExists('todayDepositDisplay', formatTaka(dayDep));
+            setTextIfExists('todayExpenseDisplay', formatTaka(dayOut));
+            setTextIfExists('todayNetCashDisplay', formatTaka(dayDep - dayOut));
+
+            renderClientsList();
+            renderRecentTransactions();
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            loadState();
+            appState.syncCode = DEFAULT_MASTER_SYNC_CODE;
+            applyCurrentDateToInputs(true);
+
+            const isShared = await checkSharedClientQuery();
+            renderAll();
+
+            if (!isShared) {
+                await pullStateFromCloud(DEFAULT_MASTER_SYNC_CODE, false);
+                if (!isUnlockedSession) {
+                    showPinLock();
+                }
+            }
+        });
+
+        window.addEventListener('focus', () => applyCurrentDateToInputs(false));
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) applyCurrentDateToInputs(false);
+        });
+        setInterval(() => applyCurrentDateToInputs(false), 60000);
+    </script>
+</body>
+</html>
